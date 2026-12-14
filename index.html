@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Bóng đá mini online</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+body{margin:0;background:#14161a;color:#eceef2;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+#sc{font-size:28px;font-weight:700}canvas{width:100%;max-width:820px;aspect-ratio:5/3;border-radius:12px;touch-action:none;display:block}
+#st{font-size:13px;color:#9aa1ad;text-align:center}
+</style></head><body>
+<div id="sc">0 – 0</div><canvas id="c" width="800" height="480"></canvas>
+<div id="st">Đang kết nối…</div>
+<script>
+const W=800,H=480,GY1=180,GY2=300,PR=16,BR=9;
+const cv=document.getElementById('c'),g=cv.getContext('2d'),st=document.getElementById('st'),sc=document.getElementById('sc');
+let ws,myId=0,state={p:[],b:[400,240],s:[0,0]},sm={},ball=[400,240],keys={},joy=null,last='';
+function connect(){
+  ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+  ws.onopen=()=>st.textContent='Kéo ngón tay hoặc dùng WASD/mũi tên để chạy, chạm bóng để sút.';
+  ws.onmessage=e=>{const d=JSON.parse(e.data);if(d.me)myId=d.me;else state=d};
+  ws.onclose=()=>{st.textContent='Mất kết nối, đang thử lại…';setTimeout(connect,1500)};
+}
+connect();
+addEventListener('keydown',e=>keys[e.key.toLowerCase()]=1);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=0);
+const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}};
+cv.onpointerdown=e=>{const p=pt(e);joy={ox:p.x,oy:p.y,dx:0,dy:0};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!joy)return;const p=pt(e);let dx=p.x-joy.ox,dy=p.y-joy.oy,l=Math.hypot(dx,dy);
+  if(l>50){joy.ox=p.x-dx/l*50;joy.oy=p.y-dy/l*50;dx=p.x-joy.ox;dy=p.y-joy.oy;l=50}
+  joy.dx=l>6?dx/50:0;joy.dy=l>6?dy/50:0};
+cv.onpointerup=()=>joy=null;
+setInterval(()=>{
+  let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);
+  if(joy){ix=joy.dx;iy=joy.dy}
+  const m=JSON.stringify({ix:+ix.toFixed(2),iy:+iy.toFixed(2)});
+  if(m!==last&&ws.readyState===1){ws.send(m);last=m}
+},33);
+function dot(x,y,r,c,ring){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=c;g.fill();if(ring){g.lineWidth=3;g.strokeStyle='#fff';g.stroke()}}
+function draw(){
+  g.fillStyle='#2f8f4e';g.fillRect(0,0,W,H);g.strokeStyle='rgba(255,255,255,.7)';g.lineWidth=3;g.strokeRect(3,3,W-6,H-6);
+  g.beginPath();g.moveTo(W/2,3);g.lineTo(W/2,H-3);g.stroke();g.beginPath();g.arc(W/2,H/2,50,0,7);g.stroke();
+  g.fillStyle='#3b82f6';g.fillRect(0,GY1,8,GY2-GY1);g.fillStyle='#ef4444';g.fillRect(W-8,GY1,8,GY2-GY1);
+  ball[0]+=(state.b[0]-ball[0])*0.4;ball[1]+=(state.b[1]-ball[1])*0.4;
+  for(const [id,t,x,y] of state.p){const s=sm[id]||(sm[id]={x,y});s.x+=(x-s.x)*0.4;s.y+=(y-s.y)*0.4;dot(s.x,s.y,PR,t?'#ef4444':'#3b82f6',id===myId)}
+  dot(ball[0],ball[1],BR,'#fff');sc.textContent=state.s[0]+' – '+state.s[1];
+  requestAnimationFrame(draw);
+}
+draw();
+</script></body></html>
